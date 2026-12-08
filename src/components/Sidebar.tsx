@@ -1,4 +1,6 @@
 
+import { useEffect, useState } from "react";
+
 import {
   CalendarDays,
   ChartNoAxesColumnIncreasing,
@@ -23,12 +25,17 @@ type SidebarProps = {
   nome?: string;
   iniciais?: string;
   logoUrl?: string | null;
+  fotoUrl?: string | null;
 };
 
 const items: SidebarItem[] = [
   { id: "inicio", label: "Início", icon: Home },
   { id: "agenda", label: "Agenda", icon: CalendarDays },
-  { id: "financeiro", label: "Financeiro", icon: ChartNoAxesColumnIncreasing },
+  {
+    id: "financeiro",
+    label: "Financeiro",
+    icon: ChartNoAxesColumnIncreasing,
+  },
   { id: "servicos", label: "Serviços", icon: Sparkles },
   { id: "clientes", label: "Clientes", icon: Users },
 ];
@@ -39,10 +46,17 @@ export function Sidebar({
   nome = "Lumora",
   iniciais = "LU",
   logoUrl,
+  fotoUrl,
 }: SidebarProps) {
+  const [erroFoto, setErroFoto] = useState(false);
+
+  useEffect(() => {
+    setErroFoto(false);
+  }, [fotoUrl]);
+
   return (
     <aside className="desktop-sidebar">
-
+      {/* Logo do negócio */}
       <div className="desktop-sidebar-brand">
         <img
           src={logoUrl || "/lumora.png"}
@@ -51,6 +65,7 @@ export function Sidebar({
         />
       </div>
 
+      {/* Navegação */}
       <nav
         className="desktop-sidebar-nav"
         aria-label="Navegação principal"
@@ -79,8 +94,8 @@ export function Sidebar({
         })}
       </nav>
 
+      {/* Perfil pessoal */}
       <div className="desktop-sidebar-bottom">
-
         <button
           type="button"
           className={`desktop-sidebar-user ${
@@ -90,7 +105,15 @@ export function Sidebar({
           aria-label="Abrir configurações do perfil"
         >
           <div className="desktop-sidebar-avatar">
-            {iniciais}
+            {fotoUrl && !erroFoto ? (
+              <img
+                src={fotoUrl}
+                alt={`Foto de perfil de ${nome}`}
+                onError={() => setErroFoto(true)}
+              />
+            ) : (
+              <span>{iniciais}</span>
+            )}
           </div>
 
           <div className="desktop-sidebar-user-info">
@@ -100,7 +123,6 @@ export function Sidebar({
 
           <ChevronRight size={18} />
         </button>
-
       </div>
     </aside>
   );
