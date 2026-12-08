@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 
 import { supabase } from "./lib/supabase";
@@ -41,47 +42,43 @@ export default function App() {
   const [tela, setTela] = useState<Tela>("inicio");
 
   const [page, setPage] = useState<Page>(() => {
-    const paginaSalva =
-      localStorage.getItem(
-        "lumora-pagina"
-      ) as Page | null;
+    const paginaSalva = localStorage.getItem(
+      "lumora-pagina"
+    ) as Page | null;
 
     return paginaSalva || "inicio";
   });
 
   const [paginaAnterior, setPaginaAnterior] =
     useState<Page>(() => {
-      const paginaSalva =
-        localStorage.getItem(
-          "lumora-pagina-anterior"
-        ) as Page | null;
+      const paginaSalva = localStorage.getItem(
+        "lumora-pagina-anterior"
+      ) as Page | null;
 
       return paginaSalva || "inicio";
     });
 
-  const [
-    carregandoSessao,
-    setCarregandoSessao,
-  ] = useState(true);
+  const [carregandoSessao, setCarregandoSessao] =
+    useState(true);
 
   const [usuarioId, setUsuarioId] = useState("");
 
   const [nome, setNome] = useState("");
 
-  const [
-    tutorialAberto,
-    setTutorialAberto,
-  ] = useState(false);
+  // NOVOS ESTADOS DE PERSONALIZAÇÃO
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+
+  const [fotoUrl, setFotoUrl] = useState<string | null>(null);
+
+  const [tutorialAberto, setTutorialAberto] =
+    useState(false);
 
   /* =====================================================
      SALVAR PÁGINA ATUAL
      ===================================================== */
 
   useEffect(() => {
-    localStorage.setItem(
-      "lumora-pagina",
-      page
-    );
+    localStorage.setItem("lumora-pagina", page);
   }, [page]);
 
   /* =====================================================
@@ -124,7 +121,7 @@ export default function App() {
   }
 
   /* =====================================================
-     PRIMEIRO NOME (usado na barra lateral e no tutorial)
+     PRIMEIRO NOME
      ===================================================== */
 
   function obterPrimeiroNome(nomeCompleto: string) {
@@ -157,61 +154,84 @@ export default function App() {
   }
 
   /* =====================================================
-     CARREGAR TEMA E PROFISSIONAL
+     CARREGAR TEMA, LOGO, FOTO E PROFISSIONAL
      ===================================================== */
 
   async function carregarTema(userId: string) {
     setUsuarioId(userId);
 
+    // CARREGAR CONFIGURAÇÕES DO NEGÓCIO
     const { data, error } = await supabase
       .from("configuracoes_negocio")
       .select(
-        "cor_principal, nome_profissional"
+        "cor_principal, nome_profissional, logo_url"
       )
-      .eq(
-        "profissional_id",
-        userId
-      )
+      .eq("profissional_id", userId)
       .maybeSingle();
 
     if (error) {
       console.error(
-        "Erro ao carregar tema:",
+        "Erro ao carregar configurações do negócio:",
         error
       );
     }
 
+    // APLICAR COR PERSONALIZADA
     aplicarCor(
-      data?.cor_principal ??
-        COR_PADRAO
+      data?.cor_principal ?? COR_PADRAO
     );
 
-    let nomeCompleto =
-      (
-        data?.nome_profissional ??
-        ""
-      ).trim();
+    // CARREGAR PERFIL PESSOAL
+    const { data: perfil, error: erroPerfil } =
+      await supabase
+        .from("profiles")
+        .select("nome, foto_url")
+        .eq("id", userId)
+        .maybeSingle();
 
-    if (!nomeCompleto) {
-      const { data: perfil } =
-        await supabase
-          .from("profiles")
-          .select("nome")
-          .eq("id", userId)
-          .maybeSingle();
-
-      nomeCompleto =
-        (perfil?.nome ?? "").trim();
+    if (erroPerfil) {
+      console.error(
+        "Erro ao carregar perfil:",
+        erroPerfil
+      );
     }
+
+    // NOME
+    const nomeCompleto = (
+      data?.nome_profissional ||
+      perfil?.nome ||
+      ""
+    ).trim();
 
     setNome(obterPrimeiroNome(nomeCompleto));
 
+    // LOGO DO ESTABELECIMENTO
+    setLogoUrl(data?.logo_url ?? null);
+
+    // FOTO PESSOAL
+    setFotoUrl(perfil?.foto_url ?? null);
+
+    // TUTORIAL
     if (
       !localStorage.getItem(
         `lumora-tutorial-${userId}`
       )
     ) {
       setTutorialAberto(true);
+    }
+  }
+
+  /* =====================================================
+     ATUALIZAR PERSONALIZAÇÃO APÓS SALVAR PERFIL
+     ===================================================== */
+
+  async function atualizarPerfil(
+    nomeCompleto: string
+  ) {
+    setNome(obterPrimeiroNome(nomeCompleto));
+
+    if (usuarioId) {
+      await carregarTema(usuarioId);
     }
   }
 
@@ -231,6 +251,24 @@ export default function App() {
   }
 
   /* =====================================================
+     LIMPAR DADOS DO USUÁRIO
+     ===================================================== */
+
+  function limparDadosUsuario() {
+    setUsuarioId("");
+    setNome("");
+    setLogoUrl(null);
+    setFotoUrl(null);
+    setTutorialAberto(false);
+
+    setTela("inicio");
+    setPage("inicio");
+    setPaginaAnterior("inicio");
+
+    aplicarCor(COR_PADRAO);
+  }
+
+  /* =====================================================
      SESSÃO / AUTH
      ===================================================== */
 
@@ -242,25 +280,18 @@ export default function App() {
         data: { session },
       } = await supabase.auth.getSession();
 
-      if (!montado) {
-        return;
-      }
+      if (!montado) return;
 
       if (session) {
         setTela("app");
 
-        const paginaSalva =
-          localStorage.getItem(
-            "lumora-pagina"
-          ) as Page | null;
+        const paginaSalva = localStorage.getItem(
+          "lumora-pagina"
+        ) as Page | null;
 
-        setPage(
-          paginaSalva || "inicio"
-        );
+        setPage(paginaSalva || "inicio");
 
-        await carregarTema(
-          session.user.id
-        );
+        await carregarTema(session.user.id);
       } else {
         aplicarCor(COR_PADRAO);
       }
@@ -274,56 +305,35 @@ export default function App() {
 
     const {
       data: { subscription },
-    } =
-      supabase.auth.onAuthStateChange(
-        (event, session) => {
-          /* =========================================
-             RECUPERAÇÃO DE SENHA
-             ========================================= */
-
-          if (
-            event ===
-            "PASSWORD_RECOVERY"
-          ) {
-            setTela("resetar-senha");
-            setCarregandoSessao(false);
-
-            return;
-          }
-
-          /* =========================================
-             LOGIN NORMAL
-             ========================================= */
-
-          if (session) {
-            setTela("app");
-
-            const paginaSalva =
-              localStorage.getItem(
-                "lumora-pagina"
-              ) as Page | null;
-
-            setPage(
-              paginaSalva || "inicio"
-            );
-
-            setTimeout(() => {
-              carregarTema(
-                session.user.id
-              );
-            }, 0);
-          } else {
-            setTela("inicio");
-            setPage("inicio");
-            setPaginaAnterior("inicio");
-            setUsuarioId("");
-            setNome("");
-            setTutorialAberto(false);
-
-            aplicarCor(COR_PADRAO);
-          }
+    } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        // RECUPERAÇÃO DE SENHA
+        if (event === "PASSWORD_RECOVERY") {
+          setTela("resetar-senha");
+          setCarregandoSessao(false);
+          return;
         }
-      );
+
+        // LOGIN NORMAL
+        if (session) {
+          setTela("app");
+
+          const paginaSalva = localStorage.getItem(
+            "lumora-pagina"
+          ) as Page | null;
+
+          setPage(paginaSalva || "inicio");
+
+          // Carrega os dados do profissional
+          // após a mudança de autenticação.
+          Promise.resolve().then(() => {
+            carregarTema(session.user.id);
+          });
+        } else {
+          limparDadosUsuario();
+        }
+      }
+    );
 
     return () => {
       montado = false;
@@ -338,15 +348,11 @@ export default function App() {
   if (carregandoSessao) {
     return (
       <div className="app-loading">
-        <div className="brand-mark">
-          L
-        </div>
+        <div className="brand-mark">L</div>
 
         <strong>LUMORA</strong>
 
-        <span>
-          Carregando...
-        </span>
+        <span>Carregando...</span>
       </div>
     );
   }
@@ -360,12 +366,8 @@ export default function App() {
       <div className="app">
         <div className="mobile-shell">
           <Inicio
-            onEntrar={() =>
-              setTela("login")
-            }
-            onCriarConta={() =>
-              setTela("cadastro")
-            }
+            onEntrar={() => setTela("login")}
+            onCriarConta={() => setTela("cadastro")}
           />
         </div>
       </div>
@@ -384,23 +386,16 @@ export default function App() {
       <div className="app">
         <div className="mobile-shell">
           <Login
-            modoCadastro={
-              tela === "cadastro"
-            }
-            onVoltar={() => {
-              setTela("inicio");
-            }}
+            modoCadastro={tela === "cadastro"}
+            onVoltar={() => setTela("inicio")}
             onLogin={() => {
               setTela("app");
 
-              const paginaSalva =
-                localStorage.getItem(
-                  "lumora-pagina"
-                ) as Page | null;
+              const paginaSalva = localStorage.getItem(
+                "lumora-pagina"
+              ) as Page | null;
 
-              setPage(
-                paginaSalva || "inicio"
-              );
+              setPage(paginaSalva || "inicio");
             }}
           />
         </div>
@@ -417,9 +412,7 @@ export default function App() {
       <div className="app">
         <div className="mobile-shell">
           <ResetarSenha
-            onVoltar={() => {
-              setTela("login");
-            }}
+            onVoltar={() => setTela("login")}
           />
         </div>
       </div>
@@ -435,26 +428,22 @@ export default function App() {
   return (
     <div className="app">
 
-      {/* =========================================
-          NAVEGAÇÃO DESKTOP
-          ========================================= */}
+      {/* NAVEGAÇÃO DESKTOP */}
 
       <Sidebar
         page={page}
         onChange={navegar}
         nome={nome || "Complete seu perfil"}
         iniciais={iniciais}
+        logoUrl={logoUrl}
+        fotoUrl={fotoUrl}
       />
 
-      {/* =========================================
-          CONTEÚDO
-          ========================================= */}
+      {/* CONTEÚDO */}
 
       <div className="mobile-shell">
 
-        {/* =========================================
-            INÍCIO / DASHBOARD
-            ========================================= */}
+        {/* DASHBOARD */}
 
         {page === "inicio" && (
           <Dashboard
@@ -462,9 +451,7 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            AGENDA
-            ========================================= */}
+        {/* AGENDA */}
 
         {page === "agenda" && (
           <Agenda
@@ -472,9 +459,7 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            FINANCEIRO
-            ========================================= */}
+        {/* FINANCEIRO */}
 
         {page === "financeiro" && (
           <Financeiro
@@ -482,9 +467,7 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            SERVIÇOS
-            ========================================= */}
+        {/* SERVIÇOS */}
 
         {page === "servicos" && (
           <Servicos
@@ -492,9 +475,7 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            CLIENTES
-            ========================================= */}
+        {/* CLIENTES */}
 
         {page === "clientes" && (
           <Clientes
@@ -502,31 +483,19 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            PERFIL
-            ========================================= */}
+        {/* PERFIL */}
 
         {page === "perfil" && (
           <Perfil
-            onVoltar={
-              voltarDoPerfil
-            }
+            onVoltar={voltarDoPerfil}
             onAbrirTutorial={() =>
               setTutorialAberto(true)
             }
-            onSalvo={(nomeCompleto) =>
-              setNome(
-                obterPrimeiroNome(
-                  nomeCompleto
-                )
-              )
-            }
+            onSalvo={atualizarPerfil}
           />
         )}
 
-        {/* =========================================
-            MENU INFERIOR — CELULAR
-            ========================================= */}
+        {/* MENU INFERIOR — CELULAR */}
 
         {page !== "perfil" && (
           <BottomNav
@@ -535,9 +504,7 @@ export default function App() {
           />
         )}
 
-        {/* =========================================
-            TUTORIAL
-            ========================================= */}
+        {/* TUTORIAL */}
 
         {tutorialAberto && (
           <Tutorial
