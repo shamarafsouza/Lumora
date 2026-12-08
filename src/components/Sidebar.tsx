@@ -1,10 +1,11 @@
+
 import {
   CalendarDays,
   ChartNoAxesColumnIncreasing,
   Home,
-  Settings,
   Sparkles,
   Users,
+  ChevronRight,
 } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
@@ -21,34 +22,15 @@ type SidebarProps = {
   onChange: (page: Page) => void;
   nome?: string;
   iniciais?: string;
+  logoUrl?: string | null;
 };
 
 const items: SidebarItem[] = [
-  {
-    id: "inicio",
-    label: "Início",
-    icon: Home,
-  },
-  {
-    id: "agenda",
-    label: "Agenda",
-    icon: CalendarDays,
-  },
-  {
-    id: "financeiro",
-    label: "Financeiro",
-    icon: ChartNoAxesColumnIncreasing,
-  },
-  {
-    id: "servicos",
-    label: "Serviços",
-    icon: Sparkles,
-  },
-  {
-    id: "clientes",
-    label: "Clientes",
-    icon: Users,
-  },
+  { id: "inicio", label: "Início", icon: Home },
+  { id: "agenda", label: "Agenda", icon: CalendarDays },
+  { id: "financeiro", label: "Financeiro", icon: ChartNoAxesColumnIncreasing },
+  { id: "servicos", label: "Serviços", icon: Sparkles },
+  { id: "clientes", label: "Clientes", icon: Users },
 ];
 
 export function Sidebar({
@@ -56,13 +38,15 @@ export function Sidebar({
   onChange,
   nome = "Lumora",
   iniciais = "LU",
+  logoUrl,
 }: SidebarProps) {
   return (
     <aside className="desktop-sidebar">
+
       <div className="desktop-sidebar-brand">
         <img
-          src="/lumora.png"
-          alt="Lumora"
+          src={logoUrl || "/lumora.png"}
+          alt={`Logo de ${nome}`}
           className="desktop-sidebar-logo"
         />
       </div>
@@ -96,27 +80,27 @@ export function Sidebar({
       </nav>
 
       <div className="desktop-sidebar-bottom">
+
         <button
           type="button"
-          className={`desktop-sidebar-item ${
+          className={`desktop-sidebar-user ${
             page === "perfil" ? "active" : ""
           }`}
           onClick={() => onChange("perfil")}
+          aria-label="Abrir configurações do perfil"
         >
-          <Settings size={19} />
-          <span>Perfil</span>
-        </button>
-
-        <div className="desktop-sidebar-user">
           <div className="desktop-sidebar-avatar">
             {iniciais}
           </div>
 
           <div className="desktop-sidebar-user-info">
             <strong>{nome}</strong>
-            <span>Minha conta</span>
+            <span>Configurações do perfil</span>
           </div>
-        </div>
+
+          <ChevronRight size={18} />
+        </button>
+
       </div>
     </aside>
   );
