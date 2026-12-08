@@ -127,6 +127,11 @@ export function Dashboard({
   ] = useState("Profissional");
 
   const [
+    fotoUrl,
+    setFotoUrl,
+  ] = useState<string | null>(null);
+
+  const [
     clientes,
     setClientes,
   ] = useState<Cliente[]>([]);
@@ -283,6 +288,20 @@ export function Dashboard({
 
       setNomeProfissional(
         nomeMetadata
+      );
+
+      // Busca a foto pessoal do profissional no perfil.
+      // Se não houver registro/foto, o avatar usa a inicial do nome.
+      const { data: perfilData } = await supabase
+        .from("profiles")
+        .select("foto_url")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      setFotoUrl(
+        perfilData?.foto_url ||
+        user.user_metadata?.foto_url ||
+        null
       );
 
       const [
@@ -713,9 +732,24 @@ export function Dashboard({
           aria-label="Abrir perfil"
           title="Meu perfil"
         >
-          {nomeProfissional
-            .charAt(0)
-            .toUpperCase()}
+          {fotoUrl ? (
+            <img
+              src={fotoUrl}
+              alt={`Foto de ${nomeProfissional}`}
+              onError={() => setFotoUrl(null)}
+              style={{
+                width: "100%",
+                height: "100%",
+                display: "block",
+                objectFit: "cover",
+                borderRadius: "50%",
+              }}
+            />
+          ) : (
+            nomeProfissional
+              .charAt(0)
+              .toUpperCase()
+          )}
         </button>
       </header>
 
