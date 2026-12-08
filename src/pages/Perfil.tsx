@@ -46,9 +46,11 @@ const configuracaoInicial: Omit<
 export default function Perfil({
   onVoltar,
   onAbrirTutorial,
+  onSalvo,
 }: {
   onVoltar: () => void;
   onAbrirTutorial?: () => void;
+  onSalvo?: (nomeProfissional: string) => void;
 }) {
   const [config, setConfig] = useState(configuracaoInicial);
   const [usuarioId, setUsuarioId] = useState("");
@@ -318,6 +320,9 @@ export default function Perfil({
     setLogoPreview(logoUrl);
 
     aplicarCor(config.cor_principal);
+
+    // Atualiza o nome mostrado na barra lateral sem precisar recarregar
+    onSalvo?.(config.nome_profissional);
 
     setMensagem("Perfil atualizado com sucesso.");
     setSalvando(false);
