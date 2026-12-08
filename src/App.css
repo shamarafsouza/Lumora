@@ -3937,6 +3937,7 @@ body {
 }
 
 
+
 .desktop-sidebar-bottom {
   margin-top: auto;
   padding: 16px 12px 20px;
@@ -3972,10 +3973,11 @@ body {
 }
 
 .desktop-sidebar-avatar {
-  width: 40px;
-  height: 40px;
-  min-width: 40px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
   border-radius: 50%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3983,6 +3985,20 @@ body {
   color: #875c53;
   font-size: 13px;
   font-weight: 600;
+}
+
+.desktop-sidebar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
+}
+
+.desktop-sidebar-avatar span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .desktop-sidebar-user-info {
@@ -4007,22 +4023,4 @@ body {
 .desktop-sidebar-user > svg {
   color: #a18d87;
   flex-shrink: 0;
-}
-
-.sidebar-avatar {
-  width: 42px;
-  height: 42px;
-  min-width: 42px;
-  border-radius: 50%;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.sidebar-avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
 }
