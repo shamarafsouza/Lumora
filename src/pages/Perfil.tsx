@@ -1,3 +1,4 @@
+
 import { useEffect, useState, type ChangeEvent } from "react";
 import {
   MapPin,
@@ -60,6 +61,7 @@ export default function Perfil({
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
+
   const [logoArquivo, setLogoArquivo] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState("");
 
@@ -79,64 +81,73 @@ export default function Perfil({
     setCarregando(true);
     setErro("");
 
-    const {
-      data: { user },
-      error: erroUsuario,
-    } = await supabase.auth.getUser();
+    try {
+      const {
+        data: { user },
+        error: erroUsuario,
+      } = await supabase.auth.getUser();
 
-    if (erroUsuario || !user) {
-      setErro("Não foi possível identificar o usuário.");
-      setCarregando(false);
-      return;
-    }
+      if (erroUsuario || !user) {
+        throw new Error(
+          erroUsuario?.message || "Não foi possível identificar o usuário."
+        );
+      }
 
-    setUsuarioId(user.id);
-    setEmail(user.email ?? "");
+      setUsuarioId(user.id);
+      setEmail(user.email ?? "");
 
-    const { data: perfil } = await supabase
-      .from("profiles")
-      .select("nome, telefone")
-      .eq("id", user.id)
-      .maybeSingle();
+      const { data: perfil, error: erroPerfil } = await supabase
+        .from("profiles")
+        .select("nome, telefone")
+        .eq("id", user.id)
+        .maybeSingle();
 
-    const { data: negocio, error: erroNegocio } =
-      await supabase
+      if (erroPerfil) {
+        console.error("Erro ao carregar perfil:", erroPerfil);
+      }
+
+      const { data: negocio, error: erroNegocio } = await supabase
         .from("configuracoes_negocio")
         .select("*")
         .eq("profissional_id", user.id)
         .maybeSingle();
 
-    if (erroNegocio) {
-      console.error(erroNegocio);
-      setErro("Não foi possível carregar os dados do negócio.");
+      if (erroNegocio) {
+        throw new Error(erroNegocio.message);
+      }
+
+      const cor = negocio?.cor_principal ?? "#96264e";
+      const logoUrl = negocio?.logo_url ?? "";
+
+      setConfig({
+        nome_negocio: negocio?.nome_negocio ?? "",
+        nome_profissional:
+          negocio?.nome_profissional ?? perfil?.nome ?? "",
+        telefone:
+          negocio?.telefone ?? perfil?.telefone ?? "",
+        instagram: negocio?.instagram ?? "",
+        cidade: negocio?.cidade ?? "",
+        endereco: negocio?.endereco ?? "",
+        descricao: negocio?.descricao ?? "",
+        logo_url: logoUrl,
+        cor_principal: cor,
+      });
+
+      setLogoPreview(logoUrl);
+      setLogoArquivo(null);
+
+      aplicarCor(cor);
+    } catch (error) {
+      console.error("Erro ao carregar perfil:", error);
+
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível carregar os dados do perfil."
+      );
+    } finally {
       setCarregando(false);
-      return;
     }
-
-    const cor = negocio?.cor_principal ?? "#96264e";
-
-    const logoUrl = negocio?.logo_url ?? "";
-
-    setConfig({
-      nome_negocio: negocio?.nome_negocio ?? "",
-      nome_profissional:
-        negocio?.nome_profissional ?? perfil?.nome ?? "",
-      telefone:
-        negocio?.telefone ?? perfil?.telefone ?? "",
-      instagram: negocio?.instagram ?? "",
-      cidade: negocio?.cidade ?? "",
-      endereco: negocio?.endereco ?? "",
-      descricao: negocio?.descricao ?? "",
-      logo_url: logoUrl,
-      cor_principal: cor,
-    });
-
-    setLogoPreview(logoUrl);
-    setLogoArquivo(null);
-
-    aplicarCor(cor);
-
-    setCarregando(false);
   }
 
   function atualizarCampo(
@@ -153,22 +164,16 @@ export default function Perfil({
     }
   }
 
-  function selecionarLogo(
-    event: ChangeEvent<HTMLInputElement>
-  ) {
+  function selecionarLogo(event: ChangeEvent<HTMLInputElement>) {
     const arquivo = event.target.files?.[0];
 
-    if (!arquivo) {
-      return;
-    }
+    if (!arquivo) return;
 
     setMensagem("");
     setErro("");
 
     if (!arquivo.type.startsWith("image/")) {
-      setErro(
-        "Selecione uma imagem válida em PNG, JPG ou WEBP."
-      );
+      setErro("Selecione uma imagem válida em PNG, JPG ou WEBP.");
       event.target.value = "";
       return;
     }
@@ -199,6 +204,7 @@ export default function Perfil({
     setLogoArquivo(null);
     setLogoPreview(config.logo_url);
     setMensagem("");
+    setErro("");
   }
 
   async function enviarLogo(): Promise<string | null> {
@@ -209,22 +215,26 @@ export default function Perfil({
     const extensao =
       logoArquivo.name.split(".").pop()?.toLowerCase() || "jpg";
 
-    const caminho =
-      `${usuarioId}/logo-${Date.now()}.${extensao}`;
+    const caminho = `${usuarioId}/logo-${Date.now()}.${extensao}`;
 
-    const { error: erroUpload } = await supabase.storage
-      .from("logos")
-      .upload(caminho, logoArquivo, {
-        cacheControl: "3600",
-        upsert: false,
-        contentType: logoArquivo.type,
-      });
+    const { data: arquivoEnviado, error: erroUpload } =
+      await supabase.storage
+        .from("logos")
+        .upload(caminho, logoArquivo, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: logoArquivo.type,
+        });
 
     if (erroUpload) {
-      console.error("Erro ao enviar logo:", erroUpload);
+      console.error("Erro detalhado ao enviar logo:", erroUpload);
       throw new Error(
-        "Não foi possível enviar a logo. Verifique o armazenamento de imagens."
+        `Falha no envio da logo: ${erroUpload.message}`
       );
+    }
+
+    if (!arquivoEnviado) {
+      throw new Error("O Supabase não confirmou o envio da imagem.");
     }
 
     const { data } = supabase.storage
@@ -233,7 +243,7 @@ export default function Perfil({
 
     if (!data.publicUrl) {
       throw new Error(
-        "A imagem foi enviada, mas não foi possível obter o endereço da logo."
+        "A imagem foi enviada, mas não foi possível obter seu endereço público."
       );
     }
 
@@ -241,15 +251,18 @@ export default function Perfil({
   }
 
   async function salvarPerfil() {
-    if (!usuarioId) return;
+    if (!usuarioId) {
+      setErro("Não foi possível identificar seu usuário. Faça login novamente.");
+      return;
+    }
 
     setSalvando(true);
     setMensagem("");
     setErro("");
 
-    let logoUrl = config.logo_url.trim();
-
     try {
+      let logoUrl = config.logo_url.trim();
+
       if (logoArquivo) {
         const novaLogoUrl = await enviarLogo();
 
@@ -259,81 +272,84 @@ export default function Perfil({
 
         logoUrl = novaLogoUrl;
       }
-    } catch (uploadError) {
-      console.error(uploadError);
-      setErro(
-        uploadError instanceof Error
-          ? uploadError.message
-          : "Não foi possível enviar a logo."
-      );
-      setSalvando(false);
-      return;
-    }
 
-    const { error } = await supabase
-      .from("configuracoes_negocio")
-      .upsert(
-        {
-          profissional_id: usuarioId,
-          nome_negocio: config.nome_negocio.trim(),
-          nome_profissional:
-            config.nome_profissional.trim(),
+      const { error: erroNegocio } = await supabase
+        .from("configuracoes_negocio")
+        .upsert(
+          {
+            profissional_id: usuarioId,
+            nome_negocio: config.nome_negocio.trim(),
+            nome_profissional: config.nome_profissional.trim(),
+            telefone: config.telefone.trim(),
+            instagram: config.instagram.trim(),
+            cidade: config.cidade.trim(),
+            endereco: config.endereco.trim(),
+            descricao: config.descricao.trim(),
+            logo_url: logoUrl,
+            cor_principal: config.cor_principal,
+            updated_at: new Date().toISOString(),
+          },
+          {
+            onConflict: "profissional_id",
+          }
+        );
+
+      if (erroNegocio) {
+        console.error("Erro ao salvar negócio:", erroNegocio);
+        throw new Error(
+          `Não foi possível salvar os dados do negócio: ${erroNegocio.message}`
+        );
+      }
+
+      const { error: erroPerfil } = await supabase
+        .from("profiles")
+        .update({
+          nome: config.nome_profissional.trim(),
           telefone: config.telefone.trim(),
-          instagram: config.instagram.trim(),
-          cidade: config.cidade.trim(),
-          endereco: config.endereco.trim(),
-          descricao: config.descricao.trim(),
-          logo_url: logoUrl,
-          cor_principal: config.cor_principal,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: "profissional_id",
-        }
+        })
+        .eq("id", usuarioId);
+
+      if (erroPerfil) {
+        console.error("Erro ao atualizar perfil:", erroPerfil);
+      }
+
+      setConfig((atual) => ({
+        ...atual,
+        logo_url: logoUrl,
+      }));
+
+      setLogoArquivo(null);
+      setLogoPreview(logoUrl);
+
+      aplicarCor(config.cor_principal);
+
+      onSalvo?.(config.nome_profissional);
+
+      setMensagem("Perfil atualizado com sucesso.");
+
+      setTimeout(() => {
+        setMensagem("");
+      }, 3000);
+    } catch (error) {
+      console.error("Erro ao salvar perfil:", error);
+
+      setErro(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível salvar as alterações."
       );
-
-    if (error) {
-      console.error(error);
-      setErro("Não foi possível salvar as alterações.");
+    } finally {
       setSalvando(false);
-      return;
     }
-
-    const { error: erroPerfil } = await supabase
-      .from("profiles")
-      .update({
-        nome: config.nome_profissional.trim(),
-        telefone: config.telefone.trim(),
-      })
-      .eq("id", usuarioId);
-
-    if (erroPerfil) {
-      console.error(erroPerfil);
-    }
-
-    setConfig((atual) => ({
-      ...atual,
-      logo_url: logoUrl,
-    }));
-
-    setLogoArquivo(null);
-    setLogoPreview(logoUrl);
-
-    aplicarCor(config.cor_principal);
-
-    // Atualiza o nome mostrado na barra lateral sem precisar recarregar
-    onSalvo?.(config.nome_profissional);
-
-    setMensagem("Perfil atualizado com sucesso.");
-    setSalvando(false);
-
-    setTimeout(() => {
-      setMensagem("");
-    }, 3000);
   }
 
   async function sair() {
-    await supabase.auth.signOut();
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      console.error("Erro ao sair:", error);
+      setErro("Não foi possível sair da conta.");
+    }
   }
 
   if (carregando) {
@@ -358,15 +374,10 @@ export default function Perfil({
 
       <div className="perfil-header">
         <div>
-          <span className="perfil-eyebrow">
-            MEU NEGÓCIO
-          </span>
-
+          <span className="perfil-eyebrow">MEU NEGÓCIO</span>
           <h1>Perfil</h1>
-
           <p>
-            Personalize as informações que representam o
-            seu negócio.
+            Personalize as informações que representam o seu negócio.
           </p>
         </div>
       </div>
@@ -393,8 +404,7 @@ export default function Perfil({
             <div>
               <h2>Identidade do negócio</h2>
               <p>
-                Essas informações ajudam a apresentar
-                sua marca.
+                Essas informações ajudam a apresentar sua marca.
               </p>
             </div>
           </div>
@@ -402,16 +412,15 @@ export default function Perfil({
           <div className="perfil-logo-area">
             <div
               className="perfil-logo-preview"
-              style={{
-                borderColor: config.cor_principal,
-              }}
+              style={{ borderColor: config.cor_principal }}
             >
               {logoPreview ? (
                 <img
                   src={logoPreview}
                   alt="Logo do negócio"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
+                  onError={(event) => {
+                    console.error("Não foi possível carregar a logo.");
+                    event.currentTarget.style.display = "none";
                   }}
                 />
               ) : (
@@ -422,15 +431,14 @@ export default function Perfil({
             <div className="perfil-logo-info">
               <strong>Logo do negócio</strong>
               <span>
-                Escolha uma imagem da galeria ou dos
-                arquivos do seu dispositivo.
+                Escolha uma imagem da galeria ou dos arquivos do seu dispositivo.
               </span>
 
               <div className="perfil-logo-actions">
                 <input
                   id="perfil-logo-galeria"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={selecionarLogo}
                   hidden
                 />
@@ -438,7 +446,7 @@ export default function Perfil({
                 <input
                   id="perfil-logo-arquivos"
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/*"
+                  accept="image/png,image/jpeg,image/webp"
                   onChange={selecionarLogo}
                   hidden
                 />
@@ -470,9 +478,7 @@ export default function Perfil({
                 )}
               </div>
 
-              <small>
-                PNG, JPG ou WEBP · máximo de 5 MB
-              </small>
+              <small>PNG, JPG ou WEBP · máximo de 5 MB</small>
             </div>
           </div>
 
@@ -482,15 +488,11 @@ export default function Perfil({
 
               <div className="perfil-input-icon">
                 <Building2 size={17} />
-
                 <input
                   type="text"
                   value={config.nome_negocio}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "nome_negocio",
-                      e.target.value
-                    )
+                    atualizarCampo("nome_negocio", e.target.value)
                   }
                   placeholder="Ex.: Studio Shamara"
                 />
@@ -502,15 +504,11 @@ export default function Perfil({
 
               <div className="perfil-input-icon">
                 <User size={17} />
-
                 <input
                   type="text"
                   value={config.nome_profissional}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "nome_profissional",
-                      e.target.value
-                    )
+                    atualizarCampo("nome_profissional", e.target.value)
                   }
                   placeholder="Seu nome"
                 />
@@ -522,15 +520,11 @@ export default function Perfil({
 
               <div className="perfil-input-icon">
                 <Phone size={17} />
-
                 <input
                   type="tel"
                   value={config.telefone}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "telefone",
-                      e.target.value
-                    )
+                    atualizarCampo("telefone", e.target.value)
                   }
                   placeholder="(27) 99999-9999"
                 />
@@ -541,18 +535,12 @@ export default function Perfil({
               <span>Instagram</span>
 
               <div className="perfil-input-icon">
-                <span className="perfil-instagram-icon">
-                  @
-                </span>
-
+                <span className="perfil-instagram-icon">@</span>
                 <input
                   type="text"
                   value={config.instagram}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "instagram",
-                      e.target.value
-                    )
+                    atualizarCampo("instagram", e.target.value)
                   }
                   placeholder="@seunegocio"
                 />
@@ -564,15 +552,11 @@ export default function Perfil({
 
               <div className="perfil-input-icon">
                 <MapPin size={17} />
-
                 <input
                   type="text"
                   value={config.cidade}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "cidade",
-                      e.target.value
-                    )
+                    atualizarCampo("cidade", e.target.value)
                   }
                   placeholder="Sua cidade"
                 />
@@ -584,15 +568,11 @@ export default function Perfil({
 
               <div className="perfil-input-icon">
                 <MapPin size={17} />
-
                 <input
                   type="text"
                   value={config.endereco}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "endereco",
-                      e.target.value
-                    )
+                    atualizarCampo("endereco", e.target.value)
                   }
                   placeholder="Rua, número, bairro..."
                 />
@@ -604,21 +584,16 @@ export default function Perfil({
 
               <div className="perfil-textarea-wrapper">
                 <FileText size={17} />
-
                 <textarea
                   value={config.descricao}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "descricao",
-                      e.target.value
-                    )
+                    atualizarCampo("descricao", e.target.value)
                   }
                   placeholder="Conte um pouco sobre seu espaço e seu trabalho..."
                   rows={4}
                 />
               </div>
             </label>
-
           </div>
         </section>
 
@@ -630,10 +605,8 @@ export default function Perfil({
 
             <div>
               <h2>Personalização</h2>
-
               <p>
-                Escolha a cor principal usada na
-                identidade do negócio.
+                Escolha a cor principal usada na identidade do negócio.
               </p>
             </div>
           </div>
@@ -641,10 +614,7 @@ export default function Perfil({
           <div className="perfil-color-picker">
             <div
               className="perfil-color-preview"
-              style={{
-                backgroundColor:
-                  config.cor_principal,
-              }}
+              style={{ backgroundColor: config.cor_principal }}
             />
 
             <div>
@@ -655,10 +625,7 @@ export default function Perfil({
                   type="color"
                   value={config.cor_principal}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "cor_principal",
-                      e.target.value
-                    )
+                    atualizarCampo("cor_principal", e.target.value)
                   }
                 />
 
@@ -667,10 +634,7 @@ export default function Perfil({
                   type="text"
                   value={config.cor_principal}
                   onChange={(e) =>
-                    atualizarCampo(
-                      "cor_principal",
-                      e.target.value
-                    )
+                    atualizarCampo("cor_principal", e.target.value)
                   }
                 />
               </div>
@@ -686,20 +650,14 @@ export default function Perfil({
 
             <div>
               <h2>Conta</h2>
-
-              <p>
-                Informações da sua conta Lumora.
-              </p>
+              <p>Informações da sua conta Lumora.</p>
             </div>
           </div>
 
           <div className="perfil-conta">
             <div>
               <span>E-mail</span>
-
-              <strong>
-                {email || "Não informado"}
-              </strong>
+              <strong>{email || "Não informado"}</strong>
             </div>
 
             <button
@@ -711,6 +669,7 @@ export default function Perfil({
               Sair da conta
             </button>
           </div>
+
           {onAbrirTutorial && (
             <button
               type="button"
@@ -732,10 +691,7 @@ export default function Perfil({
           disabled={salvando}
         >
           <Save size={18} />
-
-          {salvando
-            ? "Salvando..."
-            : "Salvar alterações"}
+          {salvando ? "Salvando..." : "Salvar alterações"}
         </button>
       </div>
     </main>
