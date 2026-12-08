@@ -3871,3 +3871,67 @@ body {
     padding: 30px 42px 50px;
   }
 }
+
+.perfil-logo-area {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.perfil-logo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.perfil-logo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+
+.perfil-upload-button,
+.perfil-remover-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.perfil-upload-button {
+  background: var(--cor-principal, #96264e);
+  color: #fff;
+}
+
+.perfil-upload-button-secondary {
+  background: transparent;
+  color: var(--cor-principal, #96264e);
+  border-color: var(--cor-principal, #96264e);
+}
+
+.perfil-remover-logo {
+  background: transparent;
+  color: #8a8a8a;
+  border-color: #ddd;
+}
+
+.perfil-upload-button:hover,
+.perfil-remover-logo:hover {
+  opacity: 0.85;
+}
+
+@media (max-width: 480px) {
+  .perfil-logo-area {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
