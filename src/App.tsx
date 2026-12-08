@@ -124,6 +124,19 @@ export default function App() {
   }
 
   /* =====================================================
+     PRIMEIRO NOME (usado na barra lateral e no tutorial)
+     ===================================================== */
+
+  function obterPrimeiroNome(nomeCompleto: string) {
+    return (
+      nomeCompleto
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)[0] ?? ""
+    );
+  }
+
+  /* =====================================================
      INICIAIS DO PROFISSIONAL
      ===================================================== */
 
@@ -139,7 +152,7 @@ export default function App() {
         .map((parte) =>
           parte.charAt(0).toUpperCase()
         )
-        .join("") || "LU"
+        .join("") || "?"
     );
   }
 
@@ -191,11 +204,7 @@ export default function App() {
         (perfil?.nome ?? "").trim();
     }
 
-    setNome(
-      nomeCompleto
-        .split(/\s+/)
-        .filter(Boolean)[0] ?? ""
-    );
+    setNome(obterPrimeiroNome(nomeCompleto));
 
     if (
       !localStorage.getItem(
@@ -433,7 +442,7 @@ export default function App() {
       <Sidebar
         page={page}
         onChange={navegar}
-        nome={nome || "Lumora"}
+        nome={nome || "Complete seu perfil"}
         iniciais={iniciais}
       />
 
@@ -504,6 +513,13 @@ export default function App() {
             }
             onAbrirTutorial={() =>
               setTutorialAberto(true)
+            }
+            onSalvo={(nomeCompleto) =>
+              setNome(
+                obterPrimeiroNome(
+                  nomeCompleto
+                )
+              )
             }
           />
         )}
